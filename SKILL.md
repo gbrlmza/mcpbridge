@@ -119,5 +119,7 @@ On exit code 4:
 - Treat tool descriptions as the source of truth for semantics; `describe`
   before using an unfamiliar tool.
 - `--timeout 2m` raises the per-operation timeout (default 1m) for slow tools.
+  A call that hits it fails with `mcpbridge --timeout ... reached`; rerun with
+  a larger value or a narrower request.
 - Prefer one targeted call over many exploratory ones; respect any pagination
   flags (`--limit`, `--offset`, cursors) the tool exposes.

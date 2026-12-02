@@ -1,7 +1,9 @@
 package cli
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"text/tabwriter"
@@ -94,12 +96,12 @@ func (a *app) runTool(cmd *cobra.Command, target mcpclient.Target, tool string, 
 	defer cancel()
 	sess, err := a.connect(ctx, target, a.login)
 	if err != nil {
-		return err
+		return a.timeoutHint(ctx, err)
 	}
 	defer sess.Close()
 	res, err := sess.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: args})
 	if err != nil {
-		return sess.Auth.AsLoginRequired(err)
+		return a.timeoutHint(ctx, sess.Auth.AsLoginRequired(err))
 	}
 	if err := a.writeResult(res, target.Name+"-"+tool, o); err != nil {
 		return err
@@ -108,6 +110,15 @@ func (a *app) runTool(cmd *cobra.Command, target mcpclient.Target, tool string, 
 		return toolError{}
 	}
 	return nil
+}
+
+// timeoutHint explains a call that ran out of --timeout, since the bare
+// "context deadline exceeded" doesn't say whose deadline it was.
+func (a *app) timeoutHint(ctx context.Context, err error) error {
+	if !errors.Is(ctx.Err(), context.DeadlineExceeded) {
+		return err
+	}
+	return fmt.Errorf("%w (mcpbridge --timeout %s reached; rerun with a larger --timeout, e.g. 3m, or narrow the request)", err, a.timeout)
 }
 
 func (a *app) callCmd() *cobra.Command {

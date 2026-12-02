@@ -2,11 +2,14 @@ package cli
 
 import (
 	"bytes"
+	"context"
+	"errors"
 	"io"
 	"os"
 	"strings"
 	"syscall"
 	"testing"
+	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -71,6 +74,21 @@ func TestWriteResultJQShapeHints(t *testing.T) {
 	}
 	if !strings.Contains(stderr.String(), "--jq produced no output; input shape: "+wantShape) {
 		t.Errorf("empty output note = %q", stderr.String())
+	}
+}
+
+func TestTimeoutHint(t *testing.T) {
+	a := &app{timeout: time.Minute}
+	base := errors.New("calling tool: context deadline exceeded")
+
+	if got := a.timeoutHint(context.Background(), base); got != base {
+		t.Errorf("live context: got %v, want the error unchanged", got)
+	}
+	ctx, cancel := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancel()
+	got := a.timeoutHint(ctx, base)
+	if !errors.Is(got, base) || !strings.Contains(got.Error(), "--timeout 1m0s reached") {
+		t.Errorf("expired context: got %v", got)
 	}
 }
 
