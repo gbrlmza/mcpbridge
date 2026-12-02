@@ -60,6 +60,9 @@ func (a *app) writeResult(res *mcp.CallToolResult, name string, o outputOpts) er
 		if err := runJQ(&buf, o.jq, res, o.raw); err != nil {
 			return err
 		}
+		if buf.Len() == 0 {
+			fmt.Fprintf(a.stderr, "note: --jq produced no output; input shape: %s\n", inputShapes(res, o.raw))
+		}
 	} else if err := printResult(&buf, res, o.raw); err != nil {
 		return err
 	}
@@ -195,7 +198,7 @@ func runJQ(w io.Writer, code *gojq.Code, res *mcp.CallToolResult, raw bool) erro
 				if errors.As(err, &halt) && halt.Value() == nil {
 					break
 				}
-				return fmt.Errorf("--jq: %w", err)
+				return fmt.Errorf("--jq: %w\ninput shape: %s", err, shape(in, 3))
 			}
 			if s, ok := v.(string); ok {
 				fmt.Fprintln(w, s)
@@ -211,6 +214,18 @@ func runJQ(w io.Writer, code *gojq.Code, res *mcp.CallToolResult, raw bool) erro
 		}
 	}
 	return nil
+}
+
+func inputShapes(res *mcp.CallToolResult, raw bool) string {
+	inputs, err := jqInputs(res, raw)
+	if err != nil || len(inputs) == 0 {
+		return "no JSON values"
+	}
+	shapes := make([]string, len(inputs))
+	for i, in := range inputs {
+		shapes[i] = shape(in, 3)
+	}
+	return strings.Join(shapes, "; ")
 }
 
 // spillLimit is the output size above which results are saved to a file.
@@ -315,7 +330,7 @@ func shape(v any, depth int) string {
 		return fmt.Sprintf("array[%d] of %s", len(x), shape(x[0], depth))
 	case string:
 		return "string"
-	case float64:
+	case float64, int:
 		return "number"
 	case bool:
 		return "boolean"

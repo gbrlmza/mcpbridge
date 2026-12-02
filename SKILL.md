@@ -65,7 +65,9 @@ EOF
   needed). Strings print raw, other values as compact JSON, one per line. Use
   it instead of piping to `python3`/`jq` to keep output small:
   `--jq '.data | sort_by(-.value)[:10][] | "\(.value) \(.labels)"'`.
-  Error results (`isError`) are printed unfiltered.
+  Error results (`isError`) are printed unfiltered. If the filter fails or
+  prints nothing, the input's JSON shape goes to stderr; use it to fix the
+  path instead of rerunning without `--jq`.
 - Large output (over 20 KB) printed straight to the agent or a terminal is
   saved to a temp file instead. You get the file path, the JSON shape and a
   2 KB preview. Query the file with `jq`, or rerun with a `--jq` filter. Pipes

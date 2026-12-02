@@ -52,6 +52,28 @@ func TestWriteResultJQErrors(t *testing.T) {
 	}
 }
 
+func TestWriteResultJQShapeHints(t *testing.T) {
+	res := textResult(`{"data":[{"values":[{"timestamp":"1","value":2}]}]}`)
+	const wantShape = "{data: array[1] of {values: array[1] of {timestamp: string, value: number}}}"
+
+	code, _ := compileJQ(`.data[] | .values[] | .[1]`)
+	a := &app{stdout: io.Discard, stderr: io.Discard}
+	err := a.writeResult(res, "s-t", outputOpts{jq: code})
+	if err == nil || !strings.Contains(err.Error(), "input shape: "+wantShape) {
+		t.Errorf("runtime error should include the input shape: %v", err)
+	}
+
+	code, _ = compileJQ(`.data[] | select(.missing)`)
+	var stderr bytes.Buffer
+	a = &app{stdout: io.Discard, stderr: &stderr}
+	if err := a.writeResult(res, "s-t", outputOpts{jq: code}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(stderr.String(), "--jq produced no output; input shape: "+wantShape) {
+		t.Errorf("empty output note = %q", stderr.String())
+	}
+}
+
 func TestWriteResultSpill(t *testing.T) {
 	t.Setenv("TMPDIR", t.TempDir())
 	t.Setenv("MCPBRIDGE_SPILL_BYTES", "100")
