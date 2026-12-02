@@ -39,6 +39,18 @@ mcpbridge context7 resolve-library-id --library-name "Next.js" --query "app rout
 mcpbridge call context7 resolve-library-id --json '{"libraryName": "React", "query": "hooks"}'
 ```
 
+## Agent skill
+
+[`SKILL.md`](SKILL.md) teaches AI coding agents how to use `mcpbridge`:
+discovering tools, passing arguments, reading exit codes and handling login.
+Copy it into your preferred agent's skills location, inside a folder named
+`mcpbridge`, for example:
+
+```sh
+mkdir -p ~/.cursor/skills/mcpbridge && cp SKILL.md ~/.cursor/skills/mcpbridge/   # Cursor
+mkdir -p ~/.claude/skills/mcpbridge && cp SKILL.md ~/.claude/skills/mcpbridge/   # Claude Code
+```
+
 ## Servers file
 
 A JSON object mapping server names to servers. Comments and trailing commas
