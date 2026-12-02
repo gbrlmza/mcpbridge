@@ -1,0 +1,7 @@
+{
+  // Remote MCP servers by name. Run `mcpbridge sync` after editing.
+  // Optional per server: "enabled": false, "headers": {"X-Api-Key": "${ENV_VAR}"}
+  "context7": {
+    "url": "https://mcp.context7.com/mcp"
+  }
+}

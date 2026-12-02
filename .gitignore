@@ -1,0 +1,5 @@
+/bin/
+tokens/
+# Personal config; servers.example.json is the tracked template.
+/servers.json
+/manifest.json
