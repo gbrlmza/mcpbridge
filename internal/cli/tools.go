@@ -47,7 +47,7 @@ func (a *app) addServerCmds(root *cobra.Command, m *manifest.Manifest) {
 func (a *app) toolCmd(target mcpclient.Target, t *mcp.Tool) *cobra.Command {
 	specs := specsFromSchema(t.InputSchema)
 	var jsonArg string
-	var raw bool
+	var of outputFlags
 	cmd := &cobra.Command{
 		Use:   t.Name,
 		Short: firstLine(t.Description),
@@ -58,16 +58,38 @@ func (a *app) toolCmd(target mcpclient.Target, t *mcp.Tool) *cobra.Command {
 			if err != nil {
 				return usageError{err}
 			}
-			return a.runTool(cmd, target, t.Name, args, raw)
+			o, err := of.opts()
+			if err != nil {
+				return usageError{err}
+			}
+			return a.runTool(cmd, target, t.Name, args, o)
 		},
 	}
 	registerFlags(cmd.Flags(), specs)
 	cmd.Flags().StringVar(&jsonArg, "json", "", "tool arguments as a JSON object, @file or @- for stdin (flags override; string flags also accept @file/@-)")
-	cmd.Flags().BoolVar(&raw, "raw", false, "print the full CallToolResult as JSON")
+	of.register(cmd)
 	return cmd
 }
 
-func (a *app) runTool(cmd *cobra.Command, target mcpclient.Target, tool string, args map[string]any, raw bool) error {
+// outputFlags are the output options shared by tool commands and call.
+type outputFlags struct {
+	raw     bool
+	jq      string
+	noSpill bool
+}
+
+func (f *outputFlags) register(cmd *cobra.Command) {
+	cmd.Flags().BoolVar(&f.raw, "raw", false, "print the full CallToolResult as JSON")
+	cmd.Flags().StringVar(&f.jq, "jq", "", "filter JSON output with a jq expression (strings print raw)")
+	cmd.Flags().BoolVar(&f.noSpill, "no-spill", false, "always print the full output instead of saving large output to a temp file")
+}
+
+func (f *outputFlags) opts() (outputOpts, error) {
+	code, err := compileJQ(f.jq)
+	return outputOpts{raw: f.raw, jq: code, noSpill: f.noSpill}, err
+}
+
+func (a *app) runTool(cmd *cobra.Command, target mcpclient.Target, tool string, args map[string]any, o outputOpts) error {
 	ctx, cancel := a.opContext(cmd.Context(), a.login)
 	defer cancel()
 	sess, err := a.connect(ctx, target, a.login)
@@ -79,7 +101,7 @@ func (a *app) runTool(cmd *cobra.Command, target mcpclient.Target, tool string, 
 	if err != nil {
 		return sess.Auth.AsLoginRequired(err)
 	}
-	if err := printResult(a.stdout, res, raw); err != nil {
+	if err := a.writeResult(res, target.Name+"-"+tool, o); err != nil {
 		return err
 	}
 	if res.IsError {
@@ -90,7 +112,7 @@ func (a *app) runTool(cmd *cobra.Command, target mcpclient.Target, tool string, 
 
 func (a *app) callCmd() *cobra.Command {
 	var jsonArg string
-	var raw bool
+	var of outputFlags
 	cmd := &cobra.Command{
 		Use:   "call <server> <tool>",
 		Short: "Call any tool with JSON arguments (works without a synced manifest)",
@@ -104,11 +126,15 @@ func (a *app) callCmd() *cobra.Command {
 			if err != nil {
 				return usageError{err}
 			}
-			return a.runTool(cmd, target, args[1], toolArgs, raw)
+			o, err := of.opts()
+			if err != nil {
+				return usageError{err}
+			}
+			return a.runTool(cmd, target, args[1], toolArgs, o)
 		},
 	}
 	cmd.Flags().StringVar(&jsonArg, "json", "", "tool arguments as a JSON object, @file or @- for stdin")
-	cmd.Flags().BoolVar(&raw, "raw", false, "print the full CallToolResult as JSON")
+	of.register(cmd)
 	return cmd
 }
 

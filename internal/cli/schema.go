@@ -25,7 +25,7 @@ const (
 )
 
 // reservedFlags are used by tool commands themselves or globally.
-var reservedFlags = []string{"json", "raw", "help", "login", "timeout", "servers", "manifest"}
+var reservedFlags = []string{"json", "raw", "jq", "no-spill", "help", "login", "timeout", "servers", "manifest"}
 
 // argSpec describes how one input schema property maps to a flag.
 type argSpec struct {

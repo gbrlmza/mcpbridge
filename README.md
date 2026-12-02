@@ -28,7 +28,9 @@ overwritten. `make config` does only the config step; `make build` builds
 
 Make sure Go's bin directory is on your `PATH`, e.g. `$(go env GOPATH)/bin`.
 Agents often run commands in a non-login `sh` that doesn't load your shell
-profile; the skill tells them to fall back to `~/go/bin/mcpbridge`.
+profile; the skill tells them to fall back to `~/go/bin/mcpbridge`. To avoid
+that, `sudo make link` symlinks the binary into `/usr/local/bin` (override
+with `LINK_DIR=...`).
 
 ## Quick start
 
@@ -139,6 +141,13 @@ Each top-level property of a tool's input schema becomes a flag (kebab-cased):
 - Required properties are enforced before calling.
 - Output: text content is printed as-is; structured-only results as JSON.
   `--raw` prints the full `CallToolResult`.
+- `--jq '<expr>'` filters JSON output with a built-in jq (gojq). Strings print
+  raw, other values as compact JSON lines. Error results print unfiltered.
+- Output larger than `MCPBRIDGE_SPILL_BYTES` (default 20000, `0` disables)
+  that goes straight to a terminal or socket (e.g. an agent's shell tool) is
+  saved under `$TMPDIR/mcpbridge/`, and a notice with the path, JSON shape and
+  a 2 KB preview is printed instead. Pipes and redirected files always get the
+  full output. `--no-spill` turns this off for one call.
 
 ## Authentication
 

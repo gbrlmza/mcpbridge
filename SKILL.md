@@ -60,10 +60,20 @@ EOF
 
 ## Output
 
-- Text content is printed as-is; tools often return JSON text, so pipe it to
-  `jq` when you need to extract fields.
+- Text content is printed as-is; tools often return JSON text.
+- `--jq '<expr>'` filters JSON output with a built-in jq (no `jq` binary
+  needed). Strings print raw, other values as compact JSON, one per line. Use
+  it instead of piping to `python3`/`jq` to keep output small:
+  `--jq '.data | sort_by(-.value)[:10][] | "\(.value) \(.labels)"'`.
+  Error results (`isError`) are printed unfiltered.
+- Large output (over 20 KB) printed straight to the agent or a terminal is
+  saved to a temp file instead. You get the file path, the JSON shape and a
+  2 KB preview. Query the file with `jq`, or rerun with a `--jq` filter. Pipes
+  and redirects (`| ...`, `> file`) always get the full output; `--no-spill`
+  forces it everywhere.
 - `--raw` prints the full MCP `CallToolResult` (content, structuredContent,
-  isError) as JSON. Use it when the output shape matters.
+  isError) as JSON. Use it when the output shape matters. `--jq` then runs on
+  that object.
 - Status and progress messages go to stderr; results go to stdout.
 
 ## Exit codes
