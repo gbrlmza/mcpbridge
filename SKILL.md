@@ -1,6 +1,6 @@
 ---
 name: mcpbridge
-description: Call tools on MCP servers (remote HTTP or local stdio) from the shell with the `mcpbridge` CLI: discover servers and tools, inspect input schemas, run tools with flags or JSON, refresh the tool manifest and handle OAuth login. Use when the user asks to use an MCP server or tool through the command line, mentions mcpbridge, or needs data from a service exposed as a configured MCP server (the configured server names are listed by `mcpbridge list`).
+description: "Call tools on MCP servers (remote HTTP or local stdio) from the shell with the `mcpbridge` CLI. Discover servers and tools, inspect input schemas, run tools with flags or JSON, refresh the tool manifest and handle OAuth login. Use when the user asks to use an MCP server or tool through the command line, mentions mcpbridge, or needs data from a service exposed as a configured MCP server (the configured server names are listed by `mcpbridge list`)."
 ---
 
 # mcpbridge
@@ -8,6 +8,11 @@ description: Call tools on MCP servers (remote HTTP or local stdio) from the she
 `mcpbridge` exposes MCP servers (remote or local stdio) as CLI commands:
 `mcpbridge <server> <tool> --flag value`. Commands are generated from a local
 manifest of each server's tools, so always discover before calling.
+
+If the shell says `mcpbridge: command not found`, it is usually installed but
+not on this shell's `PATH`. Use `~/go/bin/mcpbridge` (or
+`"$(go env GOPATH)/bin/mcpbridge"` if `GOPATH` is customized) and keep using
+that path for the rest of the session.
 
 ## Workflow
 
@@ -32,12 +37,25 @@ manifest of each server's tools, so always discover before calling.
 - Complex or many arguments: use `--json '{"field": ...}'`, `--json @file.json`
   or `--json @-` with stdin. Explicit flags override `--json` keys. The JSON
   keys use the original schema property names, not the kebab-case flags.
+- String and JSON flags also take `@path` (read the value from a file) or
+  `@-` (read it from stdin). One trailing newline is dropped. Only one flag
+  per call can read stdin. Write `@@text` to send a literal `@text`.
 - Only flags you set are sent; omitted ones use server defaults. Missing
   required flags fail before any network call (exit 2).
 
 ```sh
 mcpbridge context7 resolve-library-id --library-name "Next.js" --query "app router caching"
 echo '{"libraryName":"React","query":"hooks"}' | mcpbridge context7 resolve-library-id --json @-
+```
+
+Values that contain quotes, backticks or `$` (queries, code, regexes) are
+easy to break with shell escaping. Pass them through a quoted heredoc
+instead, which the shell leaves untouched:
+
+```sh
+mcpbridge grafana query_loki_logs --datasource-uid logs --logql @- <<'EOF'
+sum by (m) (count_over_time({env="prod"} | regexp `msg="(?P<m>[^"]*)"` [1h]))
+EOF
 ```
 
 ## Output

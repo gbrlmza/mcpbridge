@@ -213,7 +213,8 @@ func registerFlags(fs *pflag.FlagSet, specs []argSpec) {
 // collectArgs builds tool arguments from --json (applied first) and the
 // flags the caller explicitly set.
 func collectArgs(fs *pflag.FlagSet, specs []argSpec, jsonArg string, stdin io.Reader) (map[string]any, error) {
-	args, err := parseJSONArg(jsonArg, stdin)
+	r := &argReader{stdin: stdin}
+	args, err := parseJSONArg(jsonArg, r)
 	if err != nil {
 		return nil, err
 	}
@@ -222,7 +223,7 @@ func collectArgs(fs *pflag.FlagSet, specs []argSpec, jsonArg string, stdin io.Re
 		if f == nil || !f.Changed {
 			continue
 		}
-		v, err := flagValue(fs, s)
+		v, err := flagValue(fs, s, r)
 		if err != nil {
 			return nil, fmt.Errorf("--%s: %w", s.Flag, err)
 		}
@@ -240,10 +241,14 @@ func collectArgs(fs *pflag.FlagSet, specs []argSpec, jsonArg string, stdin io.Re
 	return args, nil
 }
 
-func flagValue(fs *pflag.FlagSet, s argSpec) (any, error) {
+func flagValue(fs *pflag.FlagSet, s argSpec, r *argReader) (any, error) {
 	switch s.Kind {
 	case kindString:
 		v, _ := fs.GetString(s.Flag)
+		v, err := r.resolve("--"+s.Flag, v)
+		if err != nil {
+			return nil, err
+		}
 		if len(s.Enum) > 0 && !slices.Contains(s.Enum, v) {
 			return nil, fmt.Errorf("%q is not one of: %s", v, strings.Join(s.Enum, ", "))
 		}
@@ -269,6 +274,10 @@ func flagValue(fs *pflag.FlagSet, s argSpec) (any, error) {
 		return out, nil
 	default:
 		raw, _ := fs.GetString(s.Flag)
+		raw, err := r.resolve("--"+s.Flag, raw)
+		if err != nil {
+			return nil, err
+		}
 		var v any
 		if err := json.Unmarshal([]byte(raw), &v); err != nil {
 			// Bare strings are accepted for convenience (e.g. union types).
@@ -310,25 +319,55 @@ func scalar(kind, s string) (any, error) {
 	return s, nil
 }
 
+// argReader resolves @file and @- flag values. Stdin can feed only one flag
+// per call.
+type argReader struct {
+	stdin     io.Reader
+	stdinFlag string
+}
+
+// resolve returns v unchanged unless it starts with @: @- reads stdin, @path
+// reads a file and @@text is the literal @text. One trailing newline is
+// dropped from read values so heredocs and editors don't leak into them.
+func (r *argReader) resolve(flag, v string) (string, error) {
+	if !strings.HasPrefix(v, "@") {
+		return v, nil
+	}
+	if strings.HasPrefix(v, "@@") {
+		return v[1:], nil
+	}
+	var data []byte
+	var err error
+	if v == "@-" {
+		if r.stdinFlag != "" {
+			return "", fmt.Errorf("stdin is already used by %s", r.stdinFlag)
+		}
+		r.stdinFlag = flag
+		if r.stdin == nil {
+			return "", fmt.Errorf("no stdin available")
+		}
+		data, err = io.ReadAll(r.stdin)
+	} else {
+		data, err = os.ReadFile(v[1:])
+	}
+	if err != nil {
+		return "", fmt.Errorf("%w (use @@ for a value that starts with a literal @)", err)
+	}
+	s := strings.TrimSuffix(string(data), "\n")
+	return strings.TrimSuffix(s, "\r"), nil
+}
+
 // parseJSONArg parses --json: inline JSON, @file, or @- for stdin.
-func parseJSONArg(arg string, stdin io.Reader) (map[string]any, error) {
+func parseJSONArg(arg string, r *argReader) (map[string]any, error) {
 	args := map[string]any{}
 	if arg == "" {
 		return args, nil
 	}
-	data := []byte(arg)
-	if strings.HasPrefix(arg, "@") {
-		var err error
-		if arg == "@-" {
-			data, err = io.ReadAll(stdin)
-		} else {
-			data, err = os.ReadFile(arg[1:])
-		}
-		if err != nil {
-			return nil, fmt.Errorf("--json: %w", err)
-		}
+	data, err := r.resolve("--json", arg)
+	if err != nil {
+		return nil, fmt.Errorf("--json: %w", err)
 	}
-	if err := json.Unmarshal(data, &args); err != nil {
+	if err := json.Unmarshal([]byte(data), &args); err != nil {
 		return nil, fmt.Errorf("--json must be a JSON object: %w", err)
 	}
 	if args == nil {

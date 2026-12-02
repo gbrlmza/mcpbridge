@@ -2,6 +2,8 @@ package cli
 
 import (
 	"encoding/json"
+	"os"
+	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -132,6 +134,35 @@ func TestCollectArgsErrors(t *testing.T) {
 	args, err := collectArgs(newFlags(t, specs), specs, "@-", strings.NewReader(`{"cli_command":"a","region":"us-west-2"}`))
 	if err != nil || args["cli_command"] != "a" {
 		t.Errorf("stdin json: args=%v err=%v", args, err)
+	}
+}
+
+func TestCollectArgsFromFiles(t *testing.T) {
+	specs := specsFromSchema(parseSchema(t))
+	file := filepath.Join(t.TempDir(), "cmd.txt")
+	if err := os.WriteFile(file, []byte("aws s3 ls \"$x\" `y`\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	args, err := collectArgs(newFlags(t, specs, "--cli-command", "@"+file, "--region", "@-", "--arg-json", "@@me"),
+		specs, "", strings.NewReader("us-west-2\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]any{"cli_command": "aws s3 ls \"$x\" `y`", "region": "us-west-2", "json": "@me"}
+	if !reflect.DeepEqual(args, want) {
+		t.Errorf("args = %#v, want %#v", args, want)
+	}
+
+	_, err = collectArgs(newFlags(t, specs, "--cli-command", "@-", "--region", "us-east-1"),
+		specs, "@-", strings.NewReader(`{}`))
+	if err == nil || !strings.Contains(err.Error(), "already used by --json") {
+		t.Errorf("stdin twice: err = %v", err)
+	}
+
+	_, err = collectArgs(newFlags(t, specs, "--cli-command", "@/does/not/exist", "--region", "us-east-1"), specs, "", nil)
+	if err == nil || !strings.Contains(err.Error(), "@@") {
+		t.Errorf("missing file: err = %v", err)
 	}
 }
 

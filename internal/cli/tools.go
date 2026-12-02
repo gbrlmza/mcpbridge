@@ -62,7 +62,7 @@ func (a *app) toolCmd(target mcpclient.Target, t *mcp.Tool) *cobra.Command {
 		},
 	}
 	registerFlags(cmd.Flags(), specs)
-	cmd.Flags().StringVar(&jsonArg, "json", "", "tool arguments as a JSON object, @file or @- for stdin (flags override)")
+	cmd.Flags().StringVar(&jsonArg, "json", "", "tool arguments as a JSON object, @file or @- for stdin (flags override; string flags also accept @file/@-)")
 	cmd.Flags().BoolVar(&raw, "raw", false, "print the full CallToolResult as JSON")
 	return cmd
 }
@@ -100,7 +100,7 @@ func (a *app) callCmd() *cobra.Command {
 			if err != nil {
 				return err
 			}
-			toolArgs, err := parseJSONArg(jsonArg, a.stdin)
+			toolArgs, err := parseJSONArg(jsonArg, &argReader{stdin: a.stdin})
 			if err != nil {
 				return usageError{err}
 			}

@@ -27,6 +27,8 @@ overwritten. `make config` does only the config step; `make build` builds
 `./bin/mcpbridge` without installing.
 
 Make sure Go's bin directory is on your `PATH`, e.g. `$(go env GOPATH)/bin`.
+Agents often run commands in a non-login `sh` that doesn't load your shell
+profile; the skill tells them to fall back to `~/go/bin/mcpbridge`.
 
 ## Quick start
 
@@ -129,6 +131,10 @@ Each top-level property of a tool's input schema becomes a flag (kebab-cased):
 
 - `--json '{...}'`, `--json @args.json` or `--json @-` (stdin) pass raw
   arguments; explicit flags override them.
+- String and JSON flags accept `@path` (file) or `@-` (stdin) too, e.g.
+  `--query @- <<'EOF' ... EOF`, which avoids shell escaping. One trailing
+  newline is dropped, only one flag per call may read stdin, and `@@text`
+  sends a literal `@text`.
 - Only flags you set are sent; server-side defaults apply otherwise.
 - Required properties are enforced before calling.
 - Output: text content is printed as-is; structured-only results as JSON.
