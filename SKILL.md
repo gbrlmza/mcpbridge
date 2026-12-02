@@ -69,8 +69,9 @@ EOF
   prints nothing, the input's JSON shape goes to stderr; use it to fix the
   path instead of rerunning without `--jq`.
 - Large output (over 20 KB) printed straight to the agent or a terminal is
-  saved to a temp file instead. You get the file path, the JSON shape and a
-  2 KB preview. Query the file with `jq`, or rerun with a `--jq` filter. Pipes
+  saved to a temp file instead. You get the size and line count, the file
+  path, the JSON shape and a 2 KB preview. Thousands of lines from an
+  aggregate query usually mean a high-cardinality group key. Query the file with `jq`, or rerun with a `--jq` filter. Pipes
   and redirects (`| ...`, `> file`) always get the full output; `--no-spill`
   forces it everywhere.
 - `--raw` prints the full MCP `CallToolResult` (content, structuredContent,

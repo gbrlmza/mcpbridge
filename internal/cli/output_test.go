@@ -102,7 +102,7 @@ func TestWriteResultSpill(t *testing.T) {
 	w.Close()
 	got, _ := io.ReadAll(r)
 	notice := string(got)
-	if !strings.Contains(notice, "JSON shape: {data: array[201] of {labels: {svc: string}, value: number}}") {
+	if !strings.Contains(notice, ", 1 lines; full output saved to") || !strings.Contains(notice, "JSON shape: {data: array[201] of {labels: {svc: string}, value: number}}") {
 		t.Errorf("notice missing shape:\n%s", notice)
 	}
 	_, after, ok := strings.Cut(notice, "full output saved to ")

@@ -285,7 +285,7 @@ func sanitizeName(s string) string {
 
 func spillNotice(path string, data []byte) string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "[output is %s; full output saved to %s]\n", humanSize(len(data)), path)
+	fmt.Fprintf(&b, "[output is %s, %d lines; full output saved to %s]\n", humanSize(len(data)), bytes.Count(data, []byte("\n")), path)
 	var v any
 	if json.Unmarshal(data, &v) == nil {
 		fmt.Fprintf(&b, "[JSON shape: %s]\n", shape(v, 3))
