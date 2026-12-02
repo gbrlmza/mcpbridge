@@ -1,6 +1,7 @@
 # mcpbridge
 
-A single Go binary that turns remote MCP servers into CLI commands. Nothing
+A single Go binary that turns MCP servers (remote HTTP or local stdio) into
+CLI commands. Nothing
 about specific servers is compiled in: the list of servers lives in
 `servers.json`, the discovered tools live in `manifest.json`, and the CLI builds
 its subcommands from the manifest at startup. When a server is added or its
@@ -54,21 +55,45 @@ mkdir -p ~/.claude/skills/mcpbridge && cp SKILL.md ~/.claude/skills/mcpbridge/  
 ## Servers file
 
 A JSON object mapping server names to servers. Comments and trailing commas
-are allowed:
+are allowed. A server is either remote (`url`) or a local process that speaks
+MCP over stdio (`command`):
 
 ```jsonc
 {
   "context7": { "url": "https://mcp.context7.com/mcp" },
   "atlassian": { "url": "https://mcp.atlassian.com/v1/mcp/authv2" },  // OAuth
   "internal": { "url": "https://example.com/mcp", "headers": { "X-Api-Key": "${MY_KEY}" } },
+  "local": {
+    "command": "uvx",
+    "args": ["some-mcp-server", "--flag"],
+    "env": { "API_TOKEN": "${SOME_TOKEN}" }
+  },
   "paused": { "url": "https://example.com/other/mcp", "enabled": false }
 }
 ```
 
-- `url` (required): the server's Streamable HTTP endpoint.
+Remote servers:
+
+- `url`: the server's Streamable HTTP endpoint.
+- `headers` (optional): extra HTTP headers.
+
+Local (stdio) servers:
+
+- `command`: the executable to launch. Use an absolute path if it isn't on
+  your `PATH`.
+- `args` (optional): command arguments.
+- `env` (optional): extra environment variables, added to mcpbridge's own
+  environment.
+- The process is started for each `sync` or tool call and stopped when the
+  command finishes, so every call includes the server's startup time.
+- If the process fails to start, its stderr is included in the error.
+- OAuth does not apply to local servers.
+
+Common:
+
 - `enabled` (optional): `false` skips the server.
-- `headers` (optional): values expand `${ENV_VARS}` at request time; the
-  manifest stores them unexpanded.
+- `${ENV_VARS}` in `headers`, `command`, `args` and `env` are expanded at run
+  time. The manifest stores them unexpanded.
 
 The server name becomes the command name: `mcpbridge <name> <tool>`.
 

@@ -1,6 +1,8 @@
 {
-  // Remote MCP servers by name. Run `mcpbridge sync` after editing.
-  // Optional per server: "enabled": false, "headers": {"X-Api-Key": "${ENV_VAR}"}
+  // MCP servers by name. Run `mcpbridge sync` after editing.
+  // Remote: {"url": "...", "headers": {"X-Api-Key": "${ENV_VAR}"}}
+  // Local (stdio): {"command": "uvx", "args": ["some-mcp-server"], "env": {"K": "${V}"}}
+  // Any server: "enabled": false to skip it.
   "context7": {
     "url": "https://mcp.context7.com/mcp"
   }

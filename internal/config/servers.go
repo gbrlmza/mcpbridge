@@ -11,17 +11,32 @@ import (
 	"github.com/tailscale/hujson"
 )
 
-// Server is one entry of the servers file.
+// Server is one entry of the servers file: either a remote server (url) or a
+// local process speaking MCP over stdio (command).
 type Server struct {
 	Name    string            `json:"-"`
-	URL     string            `json:"url"`
-	Enabled *bool             `json:"enabled,omitempty"`
+	URL     string            `json:"url,omitempty"`
 	Headers map[string]string `json:"headers,omitempty"`
+	Command string            `json:"command,omitempty"`
+	Args    []string          `json:"args,omitempty"`
+	Env     map[string]string `json:"env,omitempty"`
+	Enabled *bool             `json:"enabled,omitempty"`
 }
 
 // IsEnabled reports whether the server should be used. Servers are enabled
 // unless "enabled" is explicitly false.
 func (s Server) IsEnabled() bool { return s.Enabled == nil || *s.Enabled }
+
+// Validate checks that exactly one of url and command is set.
+func (s Server) Validate() error {
+	switch {
+	case s.URL == "" && s.Command == "":
+		return fmt.Errorf("server %q needs a url or a command", s.Name)
+	case s.URL != "" && s.Command != "":
+		return fmt.Errorf("server %q has both url and command; use one", s.Name)
+	}
+	return nil
+}
 
 // LoadServers reads a servers file: a JSON object mapping server names to
 // servers. Comments and trailing commas are allowed.

@@ -11,7 +11,6 @@ import (
 	"github.com/gbrlmza/mcpbridge/internal/auth"
 	"github.com/gbrlmza/mcpbridge/internal/config"
 	"github.com/gbrlmza/mcpbridge/internal/manifest"
-	"github.com/gbrlmza/mcpbridge/internal/mcpclient"
 )
 
 func (a *app) syncCmd() *cobra.Command {
@@ -57,9 +56,10 @@ recorded in its lastError field.`,
 				case !s.IsEnabled():
 					fmt.Fprintf(a.stderr, "%-12s skipped (disabled)\n", name)
 					continue
-				case s.URL == "":
-					failures = append(failures, fmt.Errorf("%s: missing url", name))
-					fmt.Fprintf(a.stderr, "%-12s FAILED: missing url\n", name)
+				}
+				if err := s.Validate(); err != nil {
+					failures = append(failures, err)
+					fmt.Fprintf(a.stderr, "%-12s FAILED: %v\n", name, err)
 					continue
 				}
 				entry, err := a.syncOne(cmd, s)
@@ -73,7 +73,9 @@ recorded in its lastError field.`,
 					if prev, ok := m.Servers[name]; ok {
 						prev.LastError = err.Error()
 					} else {
-						m.Servers[name] = &manifest.Server{Name: name, URL: s.URL, Headers: s.Headers, Auth: manifest.AuthNone, LastError: err.Error()}
+						entry := newEntry(s)
+						entry.LastError = err.Error()
+						m.Servers[name] = entry
 					}
 					continue
 				}
@@ -95,7 +97,7 @@ recorded in its lastError field.`,
 func (a *app) syncOne(cmd *cobra.Command, s config.Server) (*manifest.Server, error) {
 	ctx, cancel := a.opContext(cmd.Context(), a.login)
 	defer cancel()
-	sess, err := a.connect(ctx, mcpclient.Target{Name: s.Name, URL: s.URL, Headers: s.Headers}, a.login)
+	sess, err := a.connect(ctx, targetFromConfig(s), a.login)
 	if err != nil {
 		return nil, err
 	}
@@ -104,16 +106,13 @@ func (a *app) syncOne(cmd *cobra.Command, s config.Server) (*manifest.Server, er
 	if err != nil {
 		return nil, sess.Auth.AsLoginRequired(err)
 	}
-	entry := &manifest.Server{
-		Name:     s.Name,
-		URL:      s.URL,
-		Headers:  s.Headers,
-		Auth:     manifest.AuthNone,
-		SyncedAt: time.Now().UTC(),
-		Tools:    tools,
-	}
-	if rec, _ := a.store.Load(s.Name); rec != nil && rec.ServerURL == s.URL {
-		entry.Auth = manifest.AuthOAuth
+	entry := newEntry(s)
+	entry.SyncedAt = time.Now().UTC()
+	entry.Tools = tools
+	if s.URL != "" {
+		if rec, _ := a.store.Load(s.Name); rec != nil && rec.ServerURL == s.URL {
+			entry.Auth = manifest.AuthOAuth
+		}
 	}
 	if init := sess.InitializeResult(); init != nil {
 		entry.ServerInfo = init.ServerInfo
@@ -121,4 +120,16 @@ func (a *app) syncOne(cmd *cobra.Command, s config.Server) (*manifest.Server, er
 		entry.Instructions = init.Instructions
 	}
 	return entry, nil
+}
+
+func newEntry(s config.Server) *manifest.Server {
+	return &manifest.Server{
+		Name:    s.Name,
+		URL:     s.URL,
+		Headers: s.Headers,
+		Command: s.Command,
+		Args:    s.Args,
+		Env:     s.Env,
+		Auth:    manifest.AuthNone,
+	}
 }

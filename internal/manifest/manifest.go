@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -28,9 +29,13 @@ type Manifest struct {
 // Server is the synced state of one MCP server.
 type Server struct {
 	Name string `json:"name"`
-	URL  string `json:"url"`
-	// Headers are stored unexpanded, so ${VAR} references are resolved at run time.
+	URL  string `json:"url,omitempty"`
+	// Headers, args and env are stored unexpanded, so ${VAR} references are
+	// resolved at run time.
 	Headers         map[string]string   `json:"headers,omitempty"`
+	Command         string              `json:"command,omitempty"`
+	Args            []string            `json:"args,omitempty"`
+	Env             map[string]string   `json:"env,omitempty"`
 	Auth            string              `json:"auth"`
 	ServerInfo      *mcp.Implementation `json:"serverInfo,omitempty"`
 	ProtocolVersion string              `json:"protocolVersion,omitempty"`
@@ -54,6 +59,14 @@ func (s *Server) Tool(name string) *mcp.Tool {
 		}
 	}
 	return nil
+}
+
+// Endpoint describes where the server lives, for display.
+func (s *Server) Endpoint() string {
+	if s.Command != "" {
+		return strings.TrimSpace(s.Command + " " + strings.Join(s.Args, " "))
+	}
+	return s.URL
 }
 
 // New returns an empty manifest.

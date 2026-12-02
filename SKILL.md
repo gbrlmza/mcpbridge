@@ -1,11 +1,11 @@
 ---
 name: mcpbridge
-description: Call tools on remote MCP servers from the shell with the `mcpbridge` CLI: discover servers and tools, inspect input schemas, run tools with flags or JSON, refresh the tool manifest and handle OAuth login. Use when the user asks to use an MCP server or tool through the command line, mentions mcpbridge, or needs data from a service exposed as a configured MCP server (the configured server names are listed by `mcpbridge list`).
+description: Call tools on MCP servers (remote HTTP or local stdio) from the shell with the `mcpbridge` CLI: discover servers and tools, inspect input schemas, run tools with flags or JSON, refresh the tool manifest and handle OAuth login. Use when the user asks to use an MCP server or tool through the command line, mentions mcpbridge, or needs data from a service exposed as a configured MCP server (the configured server names are listed by `mcpbridge list`).
 ---
 
 # mcpbridge
 
-`mcpbridge` exposes remote MCP servers as CLI commands:
+`mcpbridge` exposes MCP servers (remote or local stdio) as CLI commands:
 `mcpbridge <server> <tool> --flag value`. Commands are generated from a local
 manifest of each server's tools, so always discover before calling.
 
@@ -76,8 +76,12 @@ On exit code 4:
   `mcpbridge sync <server>` (or `mcpbridge sync` for all).
 - `mcpbridge call <server> <tool> --json '{...}'` calls a tool by name without
   needing it in the manifest.
-- Servers are configured in `~/.config/mcpbridge/servers.json` (name → `{"url": ...}`).
-  Only edit it when the user asks to add or change a server, then run `sync`.
+- Servers are configured in `~/.config/mcpbridge/servers.json`: name →
+  `{"url": ...}` for remote servers, or `{"command": ..., "args": [...], "env": {...}}`
+  for local stdio servers. Only edit it when the user asks to add or change a
+  server, then run `sync`.
+- Local (command) servers start a process per call, so expect a second or two
+  of startup per invocation, and they never need `login`.
 
 ## Tips
 

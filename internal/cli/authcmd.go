@@ -29,6 +29,9 @@ to any command to log in only if the server rejects the stored token.`,
 			if err != nil {
 				return err
 			}
+			if target.IsStdio() {
+				return usageError{fmt.Errorf("%s is a local (command) server; it does not use OAuth", target.Name)}
+			}
 			if _, err := a.store.Delete(target.Name); err != nil {
 				return err
 			}

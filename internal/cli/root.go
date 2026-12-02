@@ -88,10 +88,11 @@ func isCobraUsageErr(err error) bool {
 func (a *app) rootCmd(args []string) *cobra.Command {
 	root := &cobra.Command{
 		Use:   "mcpbridge",
-		Short: "Run remote MCP server tools from the command line",
-		Long: `mcpbridge turns remote MCP servers into CLI commands.
+		Short: "Run MCP server tools from the command line",
+		Long: `mcpbridge turns MCP servers into CLI commands.
 
-  1. List servers in servers.json: {"name": {"url": "https://..."}}.
+  1. List servers in servers.json: {"name": {"url": "https://..."}} for remote
+     servers, or {"name": {"command": "...", "args": [...]}} for local stdio ones.
   2. Run "mcpbridge sync" to fetch each server's tools into manifest.json.
   3. Run tools as "mcpbridge <server> <tool> --flag value".
 
@@ -183,20 +184,28 @@ func (a *app) connect(ctx context.Context, t mcpclient.Target, interactive bool)
 	})
 }
 
+func targetFromConfig(s config.Server) mcpclient.Target {
+	return mcpclient.Target{Name: s.Name, URL: s.URL, Headers: s.Headers, Command: s.Command, Args: s.Args, Env: s.Env}
+}
+
+func targetFromManifest(s *manifest.Server) mcpclient.Target {
+	return mcpclient.Target{Name: s.Name, URL: s.URL, Headers: s.Headers, Command: s.Command, Args: s.Args, Env: s.Env}
+}
+
 // target finds a server in the manifest, falling back to the servers file.
 func (a *app) target(name string) (mcpclient.Target, error) {
 	if m, err := manifest.Load(a.manifestPath()); err == nil {
-		if s, ok := m.Servers[name]; ok && s.URL != "" {
-			return mcpclient.Target{Name: name, URL: s.URL, Headers: s.Headers}, nil
+		if s, ok := m.Servers[name]; ok && (s.URL != "" || s.Command != "") {
+			return targetFromManifest(s), nil
 		}
 	}
 	servers, err := config.LoadServers(a.serversPath())
 	if err == nil {
 		if s, ok := servers[name]; ok {
-			if s.URL == "" {
-				return mcpclient.Target{}, fmt.Errorf("server %q has no url", name)
+			if err := s.Validate(); err != nil {
+				return mcpclient.Target{}, err
 			}
-			return mcpclient.Target{Name: name, URL: s.URL, Headers: s.Headers}, nil
+			return targetFromConfig(s), nil
 		}
 	}
 	return mcpclient.Target{}, usageError{fmt.Errorf("unknown server %q (not in %s or %s)", name, a.manifestPath(), a.serversPath())}

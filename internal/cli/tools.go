@@ -23,7 +23,7 @@ func (a *app) addServerCmds(root *cobra.Command, m *manifest.Manifest) {
 			fmt.Fprintf(a.stderr, "warning: server %q clashes with a built-in command; use `mcpbridge call %s <tool>`\n", name, name)
 			continue
 		}
-		short := fmt.Sprintf("%d tools from %s", len(s.Tools), s.URL)
+		short := fmt.Sprintf("%d tools from %s", len(s.Tools), truncate(s.Endpoint(), 80))
 		if s.LastError != "" {
 			short += " (last sync failed)"
 		}
@@ -36,7 +36,7 @@ func (a *app) addServerCmds(root *cobra.Command, m *manifest.Manifest) {
 				return cmd.Help()
 			},
 		}
-		target := mcpclient.Target{Name: name, URL: s.URL, Headers: s.Headers}
+		target := targetFromManifest(s)
 		for _, t := range s.Tools {
 			sc.AddCommand(a.toolCmd(target, t))
 		}

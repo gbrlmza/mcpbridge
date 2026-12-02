@@ -29,6 +29,26 @@ func TestParseServers(t *testing.T) {
 	}
 }
 
+func TestValidate(t *testing.T) {
+	servers, err := ParseServers([]byte(`{
+  "remote": {"url": "https://a/mcp"},
+  "local": {"command": "uv", "args": ["run", "x"], "env": {"K": "v"}},
+  "none": {},
+  "both": {"url": "https://a/mcp", "command": "uv"}
+}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, wantErr := range map[string]bool{"remote": false, "local": false, "none": true, "both": true} {
+		if err := servers[name].Validate(); (err != nil) != wantErr {
+			t.Errorf("%s: Validate() = %v, wantErr %v", name, err, wantErr)
+		}
+	}
+	if l := servers["local"]; l.Command != "uv" || len(l.Args) != 2 || l.Env["K"] != "v" {
+		t.Errorf("local = %+v", l)
+	}
+}
+
 func TestParseServersRejectsNonObject(t *testing.T) {
 	if _, err := ParseServers([]byte(`[]`)); err == nil {
 		t.Error("want error for non-object")

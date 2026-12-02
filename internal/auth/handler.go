@@ -76,6 +76,9 @@ func NewHandler(server, serverURL string, store *Store, interactive bool, prompt
 
 // LoggedIn reports whether this handler completed a browser login.
 func (h *Handler) LoggedIn() bool {
+	if h == nil {
+		return false
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.loggedIn
@@ -84,6 +87,9 @@ func (h *Handler) LoggedIn() bool {
 // LoginRequired returns the error from the last non-interactive Authorize
 // call, or nil.
 func (h *Handler) LoginRequired() *LoginRequiredError {
+	if h == nil {
+		return nil
+	}
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.loginRequired
